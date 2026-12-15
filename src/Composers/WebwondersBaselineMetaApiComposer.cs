@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Composing;
@@ -6,6 +7,7 @@ using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Cms.Web.Common.Routing;
 using Webwonders.Baseline.Meta.Controllers;
+using Webwonders.Baseline.Meta.Infrastructure;
 using Webwonders.Baseline.Meta.Options;
 using Webwonders.Baseline.Meta.Services;
 
@@ -16,10 +18,13 @@ namespace Webwonders.Baseline.Meta.Composers
         public void Compose(IUmbracoBuilder builder)
         {
             builder.Services.AddOptions<WebwondersMetaSettings>().Bind(builder.Config.GetSection(WebwondersMetaSettings.ConfigurationName));
+
+            var sitemapEnabled = builder.Config.GetValue($"{WebwondersMetaSettings.ConfigurationName}:Sitemap:Enabled", true);
             
             builder.Services.Configure<UmbracoRequestOptions>(options =>
             {
                 string[] allowList = new[] {"/sitemap.xml", "/robots.txt", "/llms.txt"};
+                var existing = options.HandleAsServerSideRequest;
                 options.HandleAsServerSideRequest = httpRequest =>
                 {
                     foreach (string route in allowList)
@@ -29,7 +34,7 @@ namespace Webwonders.Baseline.Meta.Composers
                             return true;
                         }
                     }
-                    return false;
+                    return existing(httpRequest);
                 };
             });
             
@@ -69,25 +74,33 @@ namespace Webwonders.Baseline.Meta.Composers
                 });
             });
             
-            builder.Services.Configure<UmbracoPipelineOptions>(options =>
+            if (sitemapEnabled)
             {
-                options.AddFilter(new UmbracoPipelineFilter(nameof(SitemapController))
+                builder.Services.Configure<UmbracoPipelineOptions>(options =>
                 {
-                    Endpoints = app => app.UseEndpoints(endpoints =>
+                    options.AddFilter(new UmbracoPipelineFilter(nameof(SitemapController))
                     {
-                        endpoints.MapControllerRoute(
-                            "Sitemap Controller",
-                            "/sitemap.xml",
-                            new { Controller = "Sitemap", Action = "Sitemap" });
+                        Endpoints = app => app.UseEndpoints(endpoints =>
+                        {
+                            endpoints.MapControllerRoute(
+                                "Sitemap Controller",
+                                "/sitemap.xml",
+                                new { Controller = "Sitemap", Action = "Sitemap" });
 
-                        endpoints.MapControllerRoute(
-                            "Sitemap Controller with culture",
-                            "/{culture}/sitemap.xml",
-                            new { Controller = "Sitemap", Action = "Sitemap" }
-                        );
-                    })
+                            endpoints.MapControllerRoute(
+                                "Sitemap Controller with culture",
+                                "/{culture}/sitemap.xml",
+                                new { Controller = "Sitemap", Action = "Sitemap" }
+                            );
+                        })
+                    });
                 });
-            });
+            }
+            else
+            {
+                builder.Services.AddMvcCore().ConfigureApplicationPartManager(manager =>
+                    manager.FeatureProviders.Add(new ExcludeControllersFeatureProvider(typeof(SitemapController))));
+            }
             
             builder.Services.Configure<UmbracoPipelineOptions>(options =>
             {

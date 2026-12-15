@@ -24,6 +24,12 @@ public class WebwondersMetaSettings
 
 public class SitemapSettings
 {
+    /// <summary>
+    /// When false, /sitemap.xml and /{culture}/sitemap.xml are not mapped, so a project can serve its own sitemap.
+    /// Defaults to true. Read at startup.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>Optional overrides for the property aliases the sitemap reads. Empty means the default alias is used.</summary>
     public SitemapPropertyAliases Properties { get; set; } = new();
 }
