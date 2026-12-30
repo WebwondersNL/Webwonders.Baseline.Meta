@@ -1,17 +1,27 @@
-﻿name: Publish Release
+name: Publish Release
 
 on:
   release:
     types: [published]
 
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
-    uses: WebwondersNL/Webwonders.Workflows/.github/workflows/publish-nuget.yml@main
-    with:
-      dotnet-version: '8.0.x'
-      project-glob: 'src/**/Webwonders.Baseline.*.csproj'
-      prerelease-label: 'beta'
-      require-branch-regex: '^(main|release/[0-9]+\.x)$'
-      environment-name: 'nuget-prod'
-    secrets:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # This file's name and the environment must match the Trusted Publishing policy on nuget.org
+    environment: nuget-prod
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: WebwondersNL/Webwonders.Workflows/publish-nuget@main
+        with:
+          nuget-user: ${{ vars.NUGET_USER }}
+          dotnet-version: '10.0.x'
+          project-glob: 'src/**/Webwonders.Baseline.*.csproj'
+          prerelease-label: 'beta'
+          require-branch-regex: '^(main|release/[0-9]+\.x)$'
